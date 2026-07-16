@@ -1,17 +1,13 @@
+# LRGSkyBlock-Core 設定
 database:
-
-  host: 127.0.0.1
-
+  host: localhost
   port: 3306
-
-  database: lrgskyblock
-
+  name: lrgskyblock
   username: root
+  password: ""   # 必須。空のままではプラグインは起動しません
 
-  password: peka2305
+player:
+  default-coins: 0
 
-  player:
-    default-coins: 0
-
-  messages:
-    data-load-failed-kick: "&cプレイヤーデータの読み込みに失敗しました。&7時間をおいてもう一度参加してください。"
+action-bar:
+  update-interval-ticks: 20
