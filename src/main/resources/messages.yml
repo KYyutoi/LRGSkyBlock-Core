@@ -1,0 +1,140 @@
+# メッセージカタログ
+#
+# ベースライン(commit f1aa796)からユーザー向け文字列を逐語的に抽出したもの。
+# {name} 形式のプレースホルダは Messages#format / Messages#component で置換される。
+#
+# キー体系(トップレベルで機能別):
+#   combat    - StatsManager の戦闘関連通知
+#   stats     - StatsCommand(/stats)
+#   common    - 複数コマンドで共通の文言
+#   actionbar - ActionBarCommand(/actionbar)、StatsManager のアクションバー書式
+#   coins     - CoinCommand(/coins)
+#   player    - PlayerManager / PlayerDefaultSettings のキック文言
+#   admin     - StatsDebugCommand(/lrg stats)、StatsCacheCommand(/statscache)
+
+combat:
+  critical: "§6✧ クリティカル！"
+
+stats:
+  load-failed: "§cステータスデータの読み込みに失敗しました。再ログインしてください。"
+  not-loaded: "§c対象プレイヤーのStatsDataがまだ読み込まれていません。"
+  implemented: "§a実装済み"
+  not-implemented: "§7未実装"
+  not-implemented-note: "§7※ 未実装のStatsは現在、保存・表示のみです。"
+  console-usage-base: "§cコンソールから使う場合は /stats <プレイヤー名> を使ってください。"
+  console-usage-mode: "§cコンソールから使う場合は /stats <プレイヤー名> <カテゴリ> を使ってください。"
+  invalid-category: "§c存在しないStatsカテゴリです。"
+  base-header: "§6==== §e{player} の基本ステータス §6===="
+  base-footer-categories: "§7他カテゴリ: /stats combat, /stats mining, /stats farming, /stats foraging, /stats fishing"
+  base-footer-all: "§7全表示: /stats all"
+  all-header: "§6==== §e{player} の全ステータス §6===="
+  section-base-stats: "§e[基本ステータス]"
+  section-category: "§e[{category}]"
+  category-header: "§6==== §e{player} の {category} §6===="
+  section-combat-base: "§e[基本戦闘Stats]"
+  section-luck-base: "§e[基本運Stats]"
+  stat-line-format: "§7{name}: §f{value} §8[{status}§8]"
+  stat-line-percent-format: "§7{name}: §f{value} §8[{status}§8]§f%"
+  category-empty: "§7このカテゴリにはStatsがありません。"
+  mining-fortune-base-value: "§8  基本値: §7{value}"
+  mining-fortune-enchant-bonus: "§8  装備中の幸運 {enchant_level}: §a+{value}"
+  set-no-permission: "§cStatsを変更する権限がありません。"
+  set-usage: "§c使い方: /stats set <プレイヤー名> <stat> <value>"
+  set-invalid-stat: "§c存在しないステータスです。"
+  set-invalid-stat-hint: "§7/stats help で使用可能Statsを確認してください。"
+  set-success: "§a{player} の {stat} を {value} に設定しました。"
+  set-negative-value: "§c値にマイナスは使えません。"
+  set-invalid-number: "§c値は数字で入力してください。"
+  usage:
+    header: "§eStatsコマンド:"
+    line1: "§7/stats §f- 自分の基本ステータスを確認"
+    line2: "§7/stats all §f- 自分の全ステータスを確認"
+    line3: "§7/stats <カテゴリ> §f- 自分のカテゴリ別Statsを確認"
+    line4: "§7/stats <プレイヤー名> §f- 指定プレイヤーの基本ステータスを確認"
+    line5: "§7/stats <プレイヤー名> <カテゴリ> §f- 指定プレイヤーのカテゴリ別Statsを確認"
+    line6: "§7/stats set <プレイヤー名> <stat> <value> §f- ステータスを変更"
+    categories-header: "§eカテゴリ:"
+    categories-list: "§7all, combat, mining, farming, foraging, fishing, wisdom, luck"
+    base-stats-header: "§e基本Stats:"
+    base-stats-list: "§7health=ヘルス, mana=マナ, strength=ストレングス, defense=ディフェンス, speed=スピード, critical_chance=クリティカル率, magic_find=マジックファインド"
+    extra-stats-header: "§e追加Stats:"
+    extra-stats-list: "§7{keys}"
+    implemented-note: "§7※ 実装済みStatsはゲーム内効果があります。"
+    not-implemented-note: "§7※ 未実装Statsは現在、保存・表示のみです。"
+
+common:
+  player-not-online: "§c指定したプレイヤーがオンラインではありません。"
+  no-permission: "§cこのコマンドを使う権限がありません。"
+
+actionbar:
+  format: "§c❤ {current_health}/{max_health} §8| §b✎ {current_mana}/{max_mana}"
+  players-only: "§cこのコマンドはプレイヤーのみ使用できます。"
+  status: "§6ActionBar表示: {state}"
+  state-on: "§aON"
+  state-off: "§cOFF"
+  enabled: "§aHealth・ManaのActionBar表示を有効にしました。"
+  disabled: "§eHealth・ManaのActionBar表示を無効にしました。"
+  usage: "§c使い方: /actionbar <on|off|toggle|status>"
+
+coins:
+  console-usage: "§cコンソールから使う場合は /coins help を確認してください。"
+  data-not-loaded: "§cプレイヤーデータがまだ読み込まれていません。"
+  current: "§e現在のCoins: §6{coins}"
+  add-failed: "§cCoinsの追加に失敗しました。"
+  add-success: "§a{player} に {amount} Coinsを追加しました。"
+  remove-failed: "§cCoinsの削除に失敗しました。所持Coinsが足りない可能性があります。"
+  remove-success: "§a{player} から {amount} Coinsを削除しました。"
+  set-failed: "§cCoinsの設定に失敗しました。"
+  set-success: "§a{player} のCoinsを {amount} に設定しました。"
+  no-permission: "§cCoinsを操作する権限がありません。"
+  missing-args: "§cプレイヤー名と金額を入力してください。"
+  negative-amount: "§c金額にマイナスは使えません。"
+  invalid-amount: "§c金額は数字で入力してください。"
+  target-not-loaded: "§c対象プレイヤーのデータがまだ読み込まれていません。"
+  target-current: "§e{player} の現在のCoins: §6{coins}"
+  usage:
+    header: "§eCoinsコマンド:"
+    line1: "§7/coins §f- 自分のCoinsを確認"
+    line2: "§7/coins help §f- ヘルプを表示"
+    line3: "§7/coins add <プレイヤー名> <金額> §f- Coinsを追加"
+    line4: "§7/coins remove <プレイヤー名> <金額> §f- Coinsを削除"
+    line5: "§7/coins set <プレイヤー名> <金額> §f- Coinsを設定"
+
+player:
+  kick-load-failed: "&cプレイヤーデータの読み込みに失敗しました。&7時間をおいてもう一度参加してください。"
+
+admin:
+  target-not-found: "§c指定したプレイヤーが見つかりません。"
+  set-usage: "§c使い方: /lrg stats {action} <player> <stat> <value>"
+  invalid-stat: "§c存在しないStatsです: {key}"
+  save-failed: "§cStatsの保存に失敗しました。"
+  set-success: "§a{player} の {key} を {value} にしました。"
+  reset-success: "§aStatsを初期値へ戻しました。"
+  recalculate-offline: "§eオフラインプレイヤーはBase Statsのみ保存されています。再計算はログイン後に行われます。"
+  recalculate-success: "§a最終Statsを再計算して適用しました。"
+  recalculate-not-loaded: "§cStatsが読み込まれていません。"
+  calculate-failed: "§c最終Statsを計算できませんでした。"
+  breakdown-header: "§6==== §e{player} Stats内訳 §6===="
+  breakdown-line: "§e{key} §7Base=§f{base} §7Final=§a{final}"
+  breakdown-layer-line: "§8  {layer}: §b{value}"
+  offline-header: "§6==== §e{player} の保存済みBase Stats §6===="
+  offline-stat-line: "§e{key}: §f{value}"
+  loading: "§7Statsを読み込んでいます..."
+  load-failed-debug: "§cStatsDataが見つからないか、DB読み込みに失敗しました。"
+  invalid-non-negative: "§c0以上の有限な数値を指定してください。"
+  invalid-number: "§c数値を指定してください。"
+  cache-no-permission: "§cStatsキャッシュを確認する権限がありません。"
+  cache-save-started: "§a変更済みStatsの非同期保存を開始しました。"
+  cache-header: "§6==== §eStatsキャッシュ状態 §6===="
+  cache-count-cached: "§7キャッシュ人数: §f{count}"
+  cache-count-dirty: "§7未保存人数: §f{count}"
+  cache-count-loading: "§7読み込み中: §f{count}"
+  cache-count-saving: "§7保存中: §f{count}"
+  cache-count-failed: "§7読み込み失敗: §f{count}"
+  cache-manual-save-hint: "§7手動保存: §f/statscache save"
+  usage:
+    view: "§e/lrg stats view <player> [stat]"
+    set: "§e/lrg stats set <player> <stat> <value>"
+    add: "§e/lrg stats add <player> <stat> <value>"
+    reset: "§e/lrg stats reset <player> [stat|all]"
+    recalculate: "§e/lrg stats recalculate <player>"
