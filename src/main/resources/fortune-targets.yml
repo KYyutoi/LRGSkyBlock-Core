@@ -1,10 +1,347 @@
-DIAMOND_ORE:
-  category: ORE
-  base-drop-amount: 1
-  fortune-enabled: true
-  silk-touch-enabled: true
-  collection-enabled: true
-  skill-experience-enabled: true
-  fortune-drop-materials:
-    - DIAMOND
-  custom-drop-id: ""
+# ============================================================================
+# fortune-targets.yml
+#
+# Fortune 対象ブロックの唯一の真実源(Single Source of Truth)。
+# 旧 MiningFortuneListener / FarmingFortuneListener / ForagingFortuneListener の
+# ハードコードされた対象判定・ドロップ判定・作物別ステータスを、この 1 ファイルへ集約した。
+#
+# 各エントリの意味:
+#   category               : ORE / BLOCK / GEMSTONE / DWARVEN_METAL / FARMING / FORAGING
+#   stat                   : 作物別フォーチュン StatsType(FARMING のみ。省略可)
+#   base-drop-amount       : 基礎ドロップ個数(1 未満は 1 に切り上げ。既定 1)
+#   drops                  : Fortune を適用してよいドロップ Material(省略時はブロック自身のみ)
+#   vertical               : 縦積みブロック(サトウキビ等)としてまとめて計算するか(既定 false)
+#   apply-enchant-fortune  : バニラ幸運エンチャントを Mining Fortune へ換算加算するか(既定 false)
+#   fortune-enabled        : このルールで Fortune を有効にするか(既定 true)
+#
+# maximum-fortune: フォーチュン値の上限。0 以下は無制限。
+# ============================================================================
+
+maximum-fortune: 0
+
+targets:
+
+  # ==========================================================================
+  # 採掘系: ORE カテゴリ(旧 MiningFortuneListener.isOre / isOreDrop)
+  #   ドロップ集合は旧 isOreDrop の switch 全ケースを列挙(カテゴリ共通の集合)。
+  #   ステータス合成: MINING_FORTUNE + ORE_FORTUNE + 幸運エンチャ換算(ツール適格時)。
+  # ==========================================================================
+  COAL_ORE:
+    category: ORE
+    drops: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE, EMERALD, LAPIS_LAZULI, DIAMOND, GOLD_NUGGET, QUARTZ]
+    apply-enchant-fortune: true
+  DEEPSLATE_COAL_ORE:
+    category: ORE
+    drops: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE, EMERALD, LAPIS_LAZULI, DIAMOND, GOLD_NUGGET, QUARTZ]
+    apply-enchant-fortune: true
+  IRON_ORE:
+    category: ORE
+    drops: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE, EMERALD, LAPIS_LAZULI, DIAMOND, GOLD_NUGGET, QUARTZ]
+    apply-enchant-fortune: true
+  DEEPSLATE_IRON_ORE:
+    category: ORE
+    drops: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE, EMERALD, LAPIS_LAZULI, DIAMOND, GOLD_NUGGET, QUARTZ]
+    apply-enchant-fortune: true
+  COPPER_ORE:
+    category: ORE
+    drops: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE, EMERALD, LAPIS_LAZULI, DIAMOND, GOLD_NUGGET, QUARTZ]
+    apply-enchant-fortune: true
+  DEEPSLATE_COPPER_ORE:
+    category: ORE
+    drops: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE, EMERALD, LAPIS_LAZULI, DIAMOND, GOLD_NUGGET, QUARTZ]
+    apply-enchant-fortune: true
+  GOLD_ORE:
+    category: ORE
+    drops: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE, EMERALD, LAPIS_LAZULI, DIAMOND, GOLD_NUGGET, QUARTZ]
+    apply-enchant-fortune: true
+  DEEPSLATE_GOLD_ORE:
+    category: ORE
+    drops: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE, EMERALD, LAPIS_LAZULI, DIAMOND, GOLD_NUGGET, QUARTZ]
+    apply-enchant-fortune: true
+  REDSTONE_ORE:
+    category: ORE
+    drops: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE, EMERALD, LAPIS_LAZULI, DIAMOND, GOLD_NUGGET, QUARTZ]
+    apply-enchant-fortune: true
+  DEEPSLATE_REDSTONE_ORE:
+    category: ORE
+    drops: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE, EMERALD, LAPIS_LAZULI, DIAMOND, GOLD_NUGGET, QUARTZ]
+    apply-enchant-fortune: true
+  EMERALD_ORE:
+    category: ORE
+    drops: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE, EMERALD, LAPIS_LAZULI, DIAMOND, GOLD_NUGGET, QUARTZ]
+    apply-enchant-fortune: true
+  DEEPSLATE_EMERALD_ORE:
+    category: ORE
+    drops: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE, EMERALD, LAPIS_LAZULI, DIAMOND, GOLD_NUGGET, QUARTZ]
+    apply-enchant-fortune: true
+  LAPIS_ORE:
+    category: ORE
+    drops: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE, EMERALD, LAPIS_LAZULI, DIAMOND, GOLD_NUGGET, QUARTZ]
+    apply-enchant-fortune: true
+  DEEPSLATE_LAPIS_ORE:
+    category: ORE
+    drops: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE, EMERALD, LAPIS_LAZULI, DIAMOND, GOLD_NUGGET, QUARTZ]
+    apply-enchant-fortune: true
+  DIAMOND_ORE:
+    category: ORE
+    drops: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE, EMERALD, LAPIS_LAZULI, DIAMOND, GOLD_NUGGET, QUARTZ]
+    apply-enchant-fortune: true
+  DEEPSLATE_DIAMOND_ORE:
+    category: ORE
+    drops: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE, EMERALD, LAPIS_LAZULI, DIAMOND, GOLD_NUGGET, QUARTZ]
+    apply-enchant-fortune: true
+  NETHER_GOLD_ORE:
+    category: ORE
+    drops: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE, EMERALD, LAPIS_LAZULI, DIAMOND, GOLD_NUGGET, QUARTZ]
+    apply-enchant-fortune: true
+  NETHER_QUARTZ_ORE:
+    category: ORE
+    drops: [COAL, RAW_IRON, RAW_COPPER, RAW_GOLD, REDSTONE, EMERALD, LAPIS_LAZULI, DIAMOND, GOLD_NUGGET, QUARTZ]
+    apply-enchant-fortune: true
+
+  # ==========================================================================
+  # 採掘系: BLOCK カテゴリ(旧 MiningFortuneListener.isBlockFortuneTarget / isBlockDrop)
+  #   ドロップ集合は旧 isBlockDrop の switch 全ケース(対象ブロック集合と同一)。
+  #   ステータス合成: MINING_FORTUNE + BLOCK_FORTUNE + 幸運エンチャ換算(ツール適格時)。
+  # ==========================================================================
+  STONE:
+    category: BLOCK
+    drops: [STONE, COBBLESTONE, DEEPSLATE, COBBLED_DEEPSLATE, ANDESITE, DIORITE, GRANITE, TUFF, CALCITE, BASALT, BLACKSTONE, NETHERRACK, END_STONE]
+    apply-enchant-fortune: true
+  COBBLESTONE:
+    category: BLOCK
+    drops: [STONE, COBBLESTONE, DEEPSLATE, COBBLED_DEEPSLATE, ANDESITE, DIORITE, GRANITE, TUFF, CALCITE, BASALT, BLACKSTONE, NETHERRACK, END_STONE]
+    apply-enchant-fortune: true
+  DEEPSLATE:
+    category: BLOCK
+    drops: [STONE, COBBLESTONE, DEEPSLATE, COBBLED_DEEPSLATE, ANDESITE, DIORITE, GRANITE, TUFF, CALCITE, BASALT, BLACKSTONE, NETHERRACK, END_STONE]
+    apply-enchant-fortune: true
+  COBBLED_DEEPSLATE:
+    category: BLOCK
+    drops: [STONE, COBBLESTONE, DEEPSLATE, COBBLED_DEEPSLATE, ANDESITE, DIORITE, GRANITE, TUFF, CALCITE, BASALT, BLACKSTONE, NETHERRACK, END_STONE]
+    apply-enchant-fortune: true
+  ANDESITE:
+    category: BLOCK
+    drops: [STONE, COBBLESTONE, DEEPSLATE, COBBLED_DEEPSLATE, ANDESITE, DIORITE, GRANITE, TUFF, CALCITE, BASALT, BLACKSTONE, NETHERRACK, END_STONE]
+    apply-enchant-fortune: true
+  DIORITE:
+    category: BLOCK
+    drops: [STONE, COBBLESTONE, DEEPSLATE, COBBLED_DEEPSLATE, ANDESITE, DIORITE, GRANITE, TUFF, CALCITE, BASALT, BLACKSTONE, NETHERRACK, END_STONE]
+    apply-enchant-fortune: true
+  GRANITE:
+    category: BLOCK
+    drops: [STONE, COBBLESTONE, DEEPSLATE, COBBLED_DEEPSLATE, ANDESITE, DIORITE, GRANITE, TUFF, CALCITE, BASALT, BLACKSTONE, NETHERRACK, END_STONE]
+    apply-enchant-fortune: true
+  TUFF:
+    category: BLOCK
+    drops: [STONE, COBBLESTONE, DEEPSLATE, COBBLED_DEEPSLATE, ANDESITE, DIORITE, GRANITE, TUFF, CALCITE, BASALT, BLACKSTONE, NETHERRACK, END_STONE]
+    apply-enchant-fortune: true
+  CALCITE:
+    category: BLOCK
+    drops: [STONE, COBBLESTONE, DEEPSLATE, COBBLED_DEEPSLATE, ANDESITE, DIORITE, GRANITE, TUFF, CALCITE, BASALT, BLACKSTONE, NETHERRACK, END_STONE]
+    apply-enchant-fortune: true
+  BASALT:
+    category: BLOCK
+    drops: [STONE, COBBLESTONE, DEEPSLATE, COBBLED_DEEPSLATE, ANDESITE, DIORITE, GRANITE, TUFF, CALCITE, BASALT, BLACKSTONE, NETHERRACK, END_STONE]
+    apply-enchant-fortune: true
+  BLACKSTONE:
+    category: BLOCK
+    drops: [STONE, COBBLESTONE, DEEPSLATE, COBBLED_DEEPSLATE, ANDESITE, DIORITE, GRANITE, TUFF, CALCITE, BASALT, BLACKSTONE, NETHERRACK, END_STONE]
+    apply-enchant-fortune: true
+  NETHERRACK:
+    category: BLOCK
+    drops: [STONE, COBBLESTONE, DEEPSLATE, COBBLED_DEEPSLATE, ANDESITE, DIORITE, GRANITE, TUFF, CALCITE, BASALT, BLACKSTONE, NETHERRACK, END_STONE]
+    apply-enchant-fortune: true
+  END_STONE:
+    category: BLOCK
+    drops: [STONE, COBBLESTONE, DEEPSLATE, COBBLED_DEEPSLATE, ANDESITE, DIORITE, GRANITE, TUFF, CALCITE, BASALT, BLACKSTONE, NETHERRACK, END_STONE]
+    apply-enchant-fortune: true
+
+  # ==========================================================================
+  # 採掘系: GEMSTONE カテゴリ(旧 MiningFortuneListener.isGemstone / isGemstoneDrop)
+  #   ドロップ集合は旧 isGemstoneDrop の switch 全ケース。
+  #   ステータス合成: MINING_FORTUNE + GEMSTONE_FORTUNE + 幸運エンチャ換算(ツール適格時)。
+  # ==========================================================================
+  AMETHYST_BLOCK:
+    category: GEMSTONE
+    drops: [AMETHYST_SHARD, AMETHYST_BLOCK]
+    apply-enchant-fortune: true
+  BUDDING_AMETHYST:
+    category: GEMSTONE
+    drops: [AMETHYST_SHARD, AMETHYST_BLOCK]
+    apply-enchant-fortune: true
+  AMETHYST_CLUSTER:
+    category: GEMSTONE
+    drops: [AMETHYST_SHARD, AMETHYST_BLOCK]
+    apply-enchant-fortune: true
+  SMALL_AMETHYST_BUD:
+    category: GEMSTONE
+    drops: [AMETHYST_SHARD, AMETHYST_BLOCK]
+    apply-enchant-fortune: true
+  MEDIUM_AMETHYST_BUD:
+    category: GEMSTONE
+    drops: [AMETHYST_SHARD, AMETHYST_BLOCK]
+    apply-enchant-fortune: true
+  LARGE_AMETHYST_BUD:
+    category: GEMSTONE
+    drops: [AMETHYST_SHARD, AMETHYST_BLOCK]
+    apply-enchant-fortune: true
+
+  # ==========================================================================
+  # 採掘系: DWARVEN_METAL カテゴリ
+  #   (旧 MiningFortuneListener.isDwarvenMetal のうち isOre と重複しない生鉱石ブロックのみ。
+  #    IRON_ORE/GOLD_ORE/COPPER_ORE 等は旧 shouldApplyMiningFortune が isOre を先に評価するため
+  #    ORE カテゴリで登録済み。)
+  #   ドロップ集合は旧 isDwarvenMetalDrop の switch 全ケース。
+  #   ステータス合成: MINING_FORTUNE + DWARVEN_METAL_FORTUNE + 幸運エンチャ換算(ツール適格時)。
+  # ==========================================================================
+  RAW_IRON_BLOCK:
+    category: DWARVEN_METAL
+    drops: [RAW_IRON, RAW_GOLD, RAW_COPPER, RAW_IRON_BLOCK, RAW_GOLD_BLOCK, RAW_COPPER_BLOCK]
+    apply-enchant-fortune: true
+  RAW_GOLD_BLOCK:
+    category: DWARVEN_METAL
+    drops: [RAW_IRON, RAW_GOLD, RAW_COPPER, RAW_IRON_BLOCK, RAW_GOLD_BLOCK, RAW_COPPER_BLOCK]
+    apply-enchant-fortune: true
+  RAW_COPPER_BLOCK:
+    category: DWARVEN_METAL
+    drops: [RAW_IRON, RAW_GOLD, RAW_COPPER, RAW_IRON_BLOCK, RAW_GOLD_BLOCK, RAW_COPPER_BLOCK]
+    apply-enchant-fortune: true
+
+  # ==========================================================================
+  # 農業系: FARMING カテゴリ 通常作物(旧 FarmingFortuneListener.handleNormalCrop)
+  #   完全成長時のみ対象(Ageable の age >= maximumAge)。種はフォーチュン対象外。
+  #   ステータス合成: FARMING_FORTUNE + 作物別 stat。幸運エンチャは加算しない。
+  # ==========================================================================
+  WHEAT:
+    category: FARMING
+    stat: WHEAT_FORTUNE
+    drops: [WHEAT]
+  CARROTS:
+    category: FARMING
+    stat: CARROT_FORTUNE
+    drops: [CARROT]
+  POTATOES:
+    category: FARMING
+    stat: POTATO_FORTUNE
+    drops: [POTATO]
+  PUMPKIN:
+    category: FARMING
+    stat: PUMPKIN_FORTUNE
+    drops: [PUMPKIN]
+  MELON:
+    category: FARMING
+    stat: MELON_SLICE_FORTUNE
+    drops: [MELON_SLICE]
+  COCOA:
+    category: FARMING
+    stat: COCOA_BEANS_FORTUNE
+    drops: [COCOA_BEANS]
+  BROWN_MUSHROOM:
+    category: FARMING
+    stat: MUSHROOM_FORTUNE
+    drops: [BROWN_MUSHROOM]
+  RED_MUSHROOM:
+    category: FARMING
+    stat: MUSHROOM_FORTUNE
+    drops: [RED_MUSHROOM]
+  MUSHROOM_STEM:
+    category: FARMING
+    stat: MUSHROOM_FORTUNE
+    drops: [MUSHROOM_STEM]
+  NETHER_WART:
+    category: FARMING
+    stat: NETHER_WART_FORTUNE
+    drops: [NETHER_WART]
+
+  # ==========================================================================
+  # 農業系: FARMING カテゴリ 縦積み作物(旧 FarmingFortuneListener.handleVerticalCrop)
+  #   成長判定なし。上へ連なる同種ブロックを数え、まとめて 1 スタックとしてドロップする。
+  #   drops の先頭 Material をドロップ物として用いる(旧 getVerticalCropDropMaterial 相当)。
+  # ==========================================================================
+  SUGAR_CANE:
+    category: FARMING
+    stat: SUGAR_CANE_FORTUNE
+    vertical: true
+    drops: [SUGAR_CANE]
+  BAMBOO:
+    category: FARMING
+    stat: BAMBOO_FORTUNE
+    vertical: true
+    drops: [BAMBOO]
+  BAMBOO_SAPLING:
+    category: FARMING
+    stat: BAMBOO_FORTUNE
+    vertical: true
+    drops: [BAMBOO]
+  CACTUS:
+    category: FARMING
+    stat: CACTUS_FORTUNE
+    vertical: true
+    drops: [CACTUS]
+
+  # ==========================================================================
+  # 伐採系: FORAGING カテゴリ(旧 ForagingFortuneListener)
+  #   原木・剥ぎ取り原木の両方が対象で、各ペアは「原木 + 剥ぎ取り原木」を受け付ける。
+  #   ステータス合成: FORAGING_FORTUNE のみ。幸運エンチャは加算しない。
+  # ==========================================================================
+  OAK_LOG:
+    category: FORAGING
+    drops: [OAK_LOG, STRIPPED_OAK_LOG]
+  STRIPPED_OAK_LOG:
+    category: FORAGING
+    drops: [OAK_LOG, STRIPPED_OAK_LOG]
+  BIRCH_LOG:
+    category: FORAGING
+    drops: [BIRCH_LOG, STRIPPED_BIRCH_LOG]
+  STRIPPED_BIRCH_LOG:
+    category: FORAGING
+    drops: [BIRCH_LOG, STRIPPED_BIRCH_LOG]
+  SPRUCE_LOG:
+    category: FORAGING
+    drops: [SPRUCE_LOG, STRIPPED_SPRUCE_LOG]
+  STRIPPED_SPRUCE_LOG:
+    category: FORAGING
+    drops: [SPRUCE_LOG, STRIPPED_SPRUCE_LOG]
+  JUNGLE_LOG:
+    category: FORAGING
+    drops: [JUNGLE_LOG, STRIPPED_JUNGLE_LOG]
+  STRIPPED_JUNGLE_LOG:
+    category: FORAGING
+    drops: [JUNGLE_LOG, STRIPPED_JUNGLE_LOG]
+  ACACIA_LOG:
+    category: FORAGING
+    drops: [ACACIA_LOG, STRIPPED_ACACIA_LOG]
+  STRIPPED_ACACIA_LOG:
+    category: FORAGING
+    drops: [ACACIA_LOG, STRIPPED_ACACIA_LOG]
+  DARK_OAK_LOG:
+    category: FORAGING
+    drops: [DARK_OAK_LOG, STRIPPED_DARK_OAK_LOG]
+  STRIPPED_DARK_OAK_LOG:
+    category: FORAGING
+    drops: [DARK_OAK_LOG, STRIPPED_DARK_OAK_LOG]
+  MANGROVE_LOG:
+    category: FORAGING
+    drops: [MANGROVE_LOG, STRIPPED_MANGROVE_LOG]
+  STRIPPED_MANGROVE_LOG:
+    category: FORAGING
+    drops: [MANGROVE_LOG, STRIPPED_MANGROVE_LOG]
+  CHERRY_LOG:
+    category: FORAGING
+    drops: [CHERRY_LOG, STRIPPED_CHERRY_LOG]
+  STRIPPED_CHERRY_LOG:
+    category: FORAGING
+    drops: [CHERRY_LOG, STRIPPED_CHERRY_LOG]
+  CRIMSON_STEM:
+    category: FORAGING
+    drops: [CRIMSON_STEM, STRIPPED_CRIMSON_STEM]
+  STRIPPED_CRIMSON_STEM:
+    category: FORAGING
+    drops: [CRIMSON_STEM, STRIPPED_CRIMSON_STEM]
+  WARPED_STEM:
+    category: FORAGING
+    drops: [WARPED_STEM, STRIPPED_WARPED_STEM]
+  STRIPPED_WARPED_STEM:
+    category: FORAGING
+    drops: [WARPED_STEM, STRIPPED_WARPED_STEM]
