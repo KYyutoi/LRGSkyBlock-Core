@@ -110,20 +110,25 @@ public final class StatsService {
     }
 
     /**
-     * 退出時に非同期保存し、保存成功時のみキャッシュから除去する。
+     * 退出時に非同期保存し、保存成功かつ除去時点でなおオフラインの場合のみキャッシュから除去する。
      *
-     * <p>全保存経路共通の {@link #saving} ガードを通す(バグ8修正)。除去は
-     * {@code entries.remove(uuid, entry)}(2引数形)で行い、保存中に再ログイン等で
-     * エントリが入れ替わっていた場合は誤除去しない。</p>
+     * <p>全保存経路共通の {@link #saving} ガードを通す(バグ8修正)。除去はメインスレッドへ戻し、
+     * 「その時点でプレイヤーがオフラインなら」だけ {@code entries.remove(uuid, entry)}(2引数形)で行う。
+     * これにより、保存中に素早く再ログインしたプレイヤー(エントリは Loaded のまま据え置かれ
+     * {@link #handleJoin} は no-op)を、完了した旧保存が誤ってアンロードする事故を防ぐ。
+     * オンラインに戻っている場合は、保存成功済みで clean なエントリをそのまま維持する
+     * (in-memory を正とするキャッシュ方針と整合)。{@code PlayerJoinEvent} もメインスレッドで
+     * 処理されるため、この「オフライン確認→除去」は {@link #handleJoin} と競合しない。</p>
      *
      * <p>保存に失敗した場合はエントリ(dirty のまま)を残し {@code SEVERE} を記録する。
      * 旧実装ではここで諦めていたが、本実装ではエントリが dirty のまま残るため、
      * 次回オートセーブが自動的に再試行する(旧挙動の改善)。</p>
      *
      * <p>まれに退出時点でその UUID のオートセーブ保存が進行中(ガード取得失敗)の場合は、
-     * 二重保存を避けるため新たな保存を開始しない。この場合エントリは進行中の保存で
-     * 永続化された後 dirty=false のまま残り、{@link #saveAllBlocking() シャットダウン} または
-     * {@link #clearCache()} で回収される。</p>
+     * 二重保存を避けるため新たな保存を開始しない。この場合エントリは進行中の保存で永続化された後も
+     * キャッシュに残る。{@link #saveDirtyAsync() オートセーブ} と {@link #saveAllBlocking()} は
+     * 保存するだけで除去はしないため、オフラインのまま残ったエントリは
+     * {@link #clearCache()}(プラグイン無効化時)まで残存する(dirty なら次回オートセーブが再永続化する)。</p>
      *
      * @param uuid 退出したプレイヤーの UUID
      */
@@ -147,7 +152,16 @@ public final class StatsService {
             try {
                 if (saveWithRetry(profile)) {
                     profile.markClean();
-                    entries.remove(uuid, entry);
+                    // 除去判定はメインスレッドへ戻し「なおオフラインのとき」だけ行う。
+                    // 保存中に素早く再ログインした場合(エントリは Loaded のまま据え置かれ handleJoin は no-op)、
+                    // 完了した旧保存がオンライン中のセッションを誤ってアンロードするのを防ぐ。
+                    // PlayerJoinEvent もメインスレッドで処理されるため、この判定は handleJoin と競合しない。
+                    scheduler.runSync(() -> {
+                        Player player = Bukkit.getPlayer(uuid);
+                        if (player == null || !player.isOnline()) {
+                            entries.remove(uuid, entry);
+                        }
+                    });
                 } else {
                     logger.severe("ステータスデータを保存できなかったため、キャッシュを保持します。uuid=" + uuid);
                 }
