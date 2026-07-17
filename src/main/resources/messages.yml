@@ -10,7 +10,7 @@
 #   actionbar - ActionBarCommand(/actionbar)、StatsManager のアクションバー書式
 #   coins     - CoinCommand(/coins)
 #   player    - PlayerManager / PlayerDefaultSettings のキック文言
-#   admin     - StatsDebugCommand(/lrg stats)、StatsCacheCommand(/statscache)
+#   admin     - StatsAdminCommand(/lrg stats・/lrg cache)
 
 combat:
   critical: "§6✧ クリティカル！"
@@ -45,6 +45,15 @@ stats:
   set-success: "§a{player} の {stat} を {value} に設定しました。"
   set-negative-value: "§c値にマイナスは使えません。"
   set-invalid-number: "§c値は数字で入力してください。"
+  # 基本ステータスの日本語表示名(BaseStatsType のキーで参照する単一ソース)。
+  base-name:
+    health: "ヘルス"
+    mana: "マナ"
+    strength: "ストレングス"
+    defense: "ディフェンス"
+    speed: "スピード"
+    critical_chance: "クリティカル率"
+    magic_find: "マジックファインド"
   usage:
     header: "§eStatsコマンド:"
     line1: "§7/stats §f- 自分の基本ステータスを確認"
@@ -104,23 +113,16 @@ player:
   kick-load-failed: "&cプレイヤーデータの読み込みに失敗しました。&7時間をおいてもう一度参加してください。"
 
 admin:
-  target-not-found: "§c指定したプレイヤーが見つかりません。"
+  target-not-loaded: "§c対象プレイヤーはオンラインではありません(キャッシュ未ロード)。"
   set-usage: "§c使い方: /lrg stats {action} <player> <stat> <value>"
   invalid-stat: "§c存在しないStatsです: {key}"
-  save-failed: "§cStatsの保存に失敗しました。"
   set-success: "§a{player} の {key} を {value} にしました。"
   reset-success: "§aStatsを初期値へ戻しました。"
-  recalculate-offline: "§eオフラインプレイヤーはBase Statsのみ保存されています。再計算はログイン後に行われます。"
   recalculate-success: "§a最終Statsを再計算して適用しました。"
-  recalculate-not-loaded: "§cStatsが読み込まれていません。"
   calculate-failed: "§c最終Statsを計算できませんでした。"
   breakdown-header: "§6==== §e{player} Stats内訳 §6===="
   breakdown-line: "§e{key} §7Base=§f{base} §7Final=§a{final}"
   breakdown-layer-line: "§8  {layer}: §b{value}"
-  offline-header: "§6==== §e{player} の保存済みBase Stats §6===="
-  offline-stat-line: "§e{key}: §f{value}"
-  loading: "§7Statsを読み込んでいます..."
-  load-failed-debug: "§cStatsDataが見つからないか、DB読み込みに失敗しました。"
   invalid-non-negative: "§c0以上の有限な数値を指定してください。"
   invalid-number: "§c数値を指定してください。"
   cache-no-permission: "§cStatsキャッシュを確認する権限がありません。"
@@ -131,7 +133,7 @@ admin:
   cache-count-loading: "§7読み込み中: §f{count}"
   cache-count-saving: "§7保存中: §f{count}"
   cache-count-failed: "§7読み込み失敗: §f{count}"
-  cache-manual-save-hint: "§7手動保存: §f/statscache save"
+  cache-manual-save-hint: "§7手動保存: §f/lrg cache save"
   usage:
     view: "§e/lrg stats view <player> [stat]"
     set: "§e/lrg stats set <player> <stat> <value>"
