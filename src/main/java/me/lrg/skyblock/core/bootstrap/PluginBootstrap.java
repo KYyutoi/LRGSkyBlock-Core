@@ -113,8 +113,16 @@ public final class PluginBootstrap {
         }
 
         // 3. DB 構築 → スキーマ・マイグレーション。
+        //    マイグレーションは onEnable のメインスレッドで同期実行するのが正当なため、
+        //    その区間だけメインスレッドアクセスを許可し、正当なブロッキング操作の WARNING を抑制する
+        //    (区間終了時に false へ戻す)。
         this.database = new Database(settings.database(), logger);
-        new SchemaMigrator(database, logger).migrate();
+        database.setMainThreadAccessAllowed(true);
+        try {
+            new SchemaMigrator(database, logger).migrate();
+        } finally {
+            database.setMainThreadAccessAllowed(false);
+        }
 
         // 4. メッセージカタログ(データフォルダの messages.yml。手順1で配備済み)。
         Messages messages = Messages.load(loadYaml("messages.yml"));
@@ -186,7 +194,8 @@ public final class PluginBootstrap {
     /**
      * プラグインを停止する(旧 {@code onDisable} の後始末順を維持)。
      *
-     * <p>順序: 定期タスク停止 → {@link Database#setShutdownMode(boolean) shutdownMode} 有効化 →
+     * <p>順序: 定期タスク停止 →
+     * {@link Database#setMainThreadAccessAllowed(boolean) メインスレッドアクセス許可} 有効化 →
      * 最終保存(プレイヤー → ステータスの順、旧 {@code onDisable} と同じ)→ キャッシュクリア
      * (プレイヤー → ステータス+リソース。旧 {@code clearStatsCache} は体力・マナも含んでいたため
      * {@link ResourceService#clearAll()} も呼ぶ)→ DB クローズ。</p>
@@ -201,9 +210,10 @@ public final class PluginBootstrap {
         }
         taskHandles.clear();
 
-        // 2. shutdownMode 有効化(以降のメインスレッド同期保存の WARNING を抑制)。
+        // 2. メインスレッドアクセス許可(以降のメインスレッド同期保存の WARNING を抑制。
+        //    true のまま接続クローズへ進む)。
         if (database != null) {
-            database.setShutdownMode(true);
+            database.setMainThreadAccessAllowed(true);
         }
 
         // 3. 最終保存(旧 onDisable: プレイヤー → ステータス の順)。

@@ -3,7 +3,6 @@ package me.lrg.skyblock.core.fortune.adapter;
 import me.lrg.skyblock.core.fortune.application.FortuneService;
 import me.lrg.skyblock.core.fortune.domain.FortuneCategory;
 import me.lrg.skyblock.core.fortune.domain.FortuneRule;
-import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -27,12 +26,21 @@ import java.util.Optional;
  *
  * <p>旧 {@code MiningFortuneListener}(266行)/ {@code FarmingFortuneListener}(177行)/
  * {@code ForagingFortuneListener}(104行)(f1aa796)の 3 リスナーを、
- * {@link FortuneService} と {@code fortune-targets.yml} を唯一の真実源とする 1 本のハンドラへ統合する。</p>
+ * {@link FortuneService} と {@code fortune-targets.yml} を唯一の真実源とする単一クラスへ統合する。</p>
+ *
+ * <p>ベースラインの優先度(Farming=NORMAL、Mining/Foraging=HIGH)を保存するため、
+ * {@code @EventHandler} を 2 つに分割している:</p>
+ * <ul>
+ *     <li>{@link #onFarmingBlockBreak}(優先度指定なし=NORMAL)— FARMING カテゴリのブロックのみ処理。</li>
+ *     <li>{@link #onMiningForagingBlockBreak}(HIGH)— FARMING 以外
+ *         (ORE / BLOCK / GEMSTONE / DWARVEN_METAL / FORAGING)を処理。</li>
+ * </ul>
+ * <p>1 つのブロックにはルールが高々 1 つ(=カテゴリも 1 つ)しか対応しないため、
+ * 2 ハンドラはカテゴリで排他となり、同一破壊が二重に処理されることは構造上起きない。</p>
  *
  * <p>制約(旧 {@code MiningFortuneListener} の Javadoc を移植):</p>
  * <ul>
  *     <li>イベントをキャンセルしない / ブロックを AIR にしない(LRGMine 互換)。</li>
- *     <li>クリエイティブモードは対象外(旧 3 リスナー共通の方針。計画の束縛制約)。</li>
  *     <li>ルールが無ければ何もしない(バニラ挙動のまま)。</li>
  * </ul>
  */
@@ -48,34 +56,56 @@ public final class FortuneBlockBreakListener implements Listener {
     }
 
     /**
-     * ブロック破壊時に Fortune を適用する。
+     * FARMING カテゴリのブロック破壊に Fortune を適用する。
+     *
+     * <p>ベースラインの {@code FarmingFortuneListener}(f1aa796)が優先度指定なし=NORMAL
+     * だったため、この分だけ NORMAL で受ける。ルールが無い、またはカテゴリが FARMING でない場合は
+     * 何もしない(FARMING 以外は {@link #onMiningForagingBlockBreak} が HIGH で処理する)。</p>
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void onFarmingBlockBreak(BlockBreakEvent event) {
+        Optional<FortuneRule> ruleOptional = fortune.ruleFor(event.getBlock().getType());
+        if (ruleOptional.isEmpty() || ruleOptional.get().category() != FortuneCategory.FARMING) {
+            return;
+        }
+        applyFortune(event, ruleOptional.get());
+    }
+
+    /**
+     * FARMING 以外(ORE / BLOCK / GEMSTONE / DWARVEN_METAL / FORAGING)のブロック破壊に
+     * Fortune を適用する。
+     *
+     * <p>ベースラインの {@code MiningFortuneListener} / {@code ForagingFortuneListener}(f1aa796)
+     * がいずれも HIGH だったため HIGH で受ける。ルールが無い、またはカテゴリが FARMING の場合は
+     * 何もしない(FARMING は {@link #onFarmingBlockBreak} が NORMAL で処理する)。</p>
+     *
+     * <p>1 つのブロックにはルールが高々 1 つ(=カテゴリも 1 つ)しか対応しないため、
+     * このハンドラと {@link #onFarmingBlockBreak} はカテゴリで排他となり、
+     * 同一破壊が両者で二重処理されることは構造上起きない。</p>
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onMiningForagingBlockBreak(BlockBreakEvent event) {
+        Optional<FortuneRule> ruleOptional = fortune.ruleFor(event.getBlock().getType());
+        if (ruleOptional.isEmpty() || ruleOptional.get().category() == FortuneCategory.FARMING) {
+            return;
+        }
+        applyFortune(event, ruleOptional.get());
+    }
+
+    /**
+     * 引いたルールに従って Fortune を適用する共通処理。
      *
      * <p>処理の流れ(旧 3 リスナーの制御フローを統合):</p>
      * <ol>
-     *     <li>クリエイティブは対象外。</li>
-     *     <li>ルールが無ければ何もしない(バニラ挙動)。</li>
      *     <li>通常作物(FARMING 非 vertical)は完全成長時のみ対象(旧 handleNormalCrop)。</li>
      *     <li>実効フォーチュンが 0 以下 かつ 幸運エンチャ換算も無いなら何もしない(旧 short-circuit)。</li>
      *     <li>vertical ルールは縦積みをまとめて計算、それ以外は各ドロップを個別に倍化する。</li>
      * </ol>
      */
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onBlockBreak(BlockBreakEvent event) {
+    private void applyFortune(BlockBreakEvent event, FortuneRule rule) {
         Player player = event.getPlayer();
-
-        if (player.getGameMode() == GameMode.CREATIVE) {
-            return;
-        }
-
         Block block = event.getBlock();
         Material blockType = block.getType();
-
-        Optional<FortuneRule> ruleOptional = fortune.ruleFor(blockType);
-        if (ruleOptional.isEmpty()) {
-            return;
-        }
-
-        FortuneRule rule = ruleOptional.get();
 
         // 通常作物(FARMING 非 vertical)は完全成長時のみ対象(旧 FarmingFortuneListener.handleNormalCrop)。
         if (rule.category() == FortuneCategory.FARMING && !rule.vertical() && !isFullyGrown(block)) {

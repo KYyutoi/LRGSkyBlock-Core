@@ -24,6 +24,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -47,11 +48,25 @@ import java.util.logging.Logger;
  * <p>体力/マナ等のリソース値・属性適用は本サービスの責務ではない。ステータス変化時は
  * {@link #setStatsChangedCallback(Consumer) 配線されたコールバック} を発火し、bootstrap が
  * 束ねた適用処理(属性/リソース/アクションバー更新)へ通知する。</p>
+ *
+ * <p>{@code /lrg stats} のオフライン対象デバッグ操作向けに、キャッシュ外のプロファイルも扱う
+ * {@link #loadOfflineProfile}/{@link #saveOfflineProfile}(旧 {@code StatsManager.loadStatsForDebug}/
+ * {@code saveStatsForDebug} 相当)を提供する。これらはキャッシュ外インスタンスを扱うデバッグ専用経路のため
+ * {@link #saving} ガードの対象外とする(spec §11 裁定4)。</p>
  */
 public final class StatsService {
 
     /** 保存リトライ回数(旧 {@code SAVE_RETRY_COUNT} を維持)。総試行回数は +1 の 3 回。 */
     private static final int SAVE_RETRY_COUNT = 2;
+
+    /**
+     * シャットダウン時の同期保存({@link #saveAllBlocking()})が in-flight 保存の完了を待つ上限(秒)。
+     * この期限を超えたら、残る dirty をガード無視で強制保存する。
+     */
+    private static final long SHUTDOWN_SAVE_TIMEOUT_SECONDS = 10L;
+
+    /** 収束ループの再走査間隔(ミリ秒)。in-flight 保存の完了をこの間隔でポーリングする。 */
+    private static final long CONVERGENCE_POLL_MILLIS = 50L;
 
     private final GameScheduler scheduler;
     private final StatsRepository repository;
@@ -130,6 +145,15 @@ public final class StatsService {
      * 保存するだけで除去はしないため、オフラインのまま残ったエントリは
      * {@link #clearCache()}(プラグイン無効化時)まで残存する(dirty なら次回オートセーブが再永続化する)。</p>
      *
+     * <p><b>Loaded 以外のエントリの扱い</b>: {@code LOADING} マーカーは<b>除去しない</b>。
+     * ロード中に quit→即再ログインすると、{@code LOADING} を消していると {@link #handleJoin} が
+     * 新たな {@code Loading} を再設置し {@code loadAsync} が二重に並走してしまう(新規プレイヤーでは
+     * {@code loadOrCreate} の重複 INSERT に至る)。マーカーを残せば再ログイン時の {@link #handleJoin}
+     * が no-op となり、進行中ロードの {@code completeLoad}(オフラインなら除去 / オンラインなら
+     * {@code Loaded} 遷移)が単一ロードを完結させる(spec §4「二重ロードは構造的に不可能」)。
+     * {@code FAILED} と未キャッシュは保存対象がなく二重ロード窓も作らないため、現行どおり除去する。
+     * なお、quit 後にロードが失敗した場合の {@code Failed} 残留は {@link #markLoadFailed} 側で回収する。</p>
+     *
      * @param uuid 退出したプレイヤーの UUID
      */
     public void handleQuit(UUID uuid) {
@@ -137,8 +161,15 @@ public final class StatsService {
 
         Entry entry = entries.get(uuid);
         if (!(entry instanceof Loaded loaded)) {
-            // LOADING / FAILED / 未キャッシュ: 保存対象なし。残っていれば状態を除去する(旧挙動維持)。
-            entries.remove(uuid);
+            if (!(entry instanceof Loading)) {
+                // FAILED / 未キャッシュ: 保存対象なし。残しても二重ロード窓を作らないため除去する(旧挙動維持)。
+                entries.remove(uuid);
+            }
+            // LOADING: 除去しない。進行中の loadAsync の completeLoad がメインスレッドで
+            // 「オフラインなら remove / オンラインなら Loaded 遷移」を行う。マーカーを残すことで、
+            // ロード中に quit→即再ログインしても handleJoin が no-op となり単一ロードを保証する
+            // (spec §4「二重ロードは構造的に不可能」)。ロードが失敗した場合の Failed 残留は
+            // markLoadFailed 側で「オフラインなら 2引数 remove」により回収する。
             return;
         }
 
@@ -384,6 +415,82 @@ public final class StatsService {
         return true;
     }
 
+    // --- オフライン対象デバッグ用(/lrg stats view/set/add/reset)---
+
+    /**
+     * {@code /lrg stats} のオフライン対象デバッグ専用に、プロファイルを読み込んで callback へ渡す
+     * (旧 {@code StatsManager.loadStatsForDebug} の移植)。
+     *
+     * <p>キャッシュに {@link Loaded} があれば、その<b>ライブインスタンス</b>を呼び出しスレッドで
+     * 同期的に callback へ渡す(以降の変更はキャッシュへ直接反映される)。無ければ
+     * {@link GameScheduler#runAsync 非同期}で {@link StatsRepository#load} し、行が無ければ
+     * <b>作成はしない</b>(オフライン対象の存在しないデータを新規生成しないため空扱いとする)。
+     * {@link RepositoryException} は {@code SEVERE} を記録して空扱いとする。結果は
+     * {@link GameScheduler#runSync メインスレッド}で callback へ渡す。</p>
+     *
+     * @param uuid     対象 UUID
+     * @param callback 読み込み結果(存在しなければ空)を受け取るコールバック
+     */
+    public void loadOfflineProfile(UUID uuid, Consumer<Optional<StatsProfile>> callback) {
+        Objects.requireNonNull(uuid, "uuid");
+        Objects.requireNonNull(callback, "callback");
+
+        if (entries.get(uuid) instanceof Loaded loaded) {
+            callback.accept(Optional.of(loaded.profile));
+            return;
+        }
+
+        scheduler.runAsync(() -> {
+            Optional<StatsProfile> loaded;
+            try {
+                loaded = repository.load(uuid);
+            } catch (RepositoryException exception) {
+                logger.log(Level.SEVERE, "デバッグ用Stats読み込みに失敗しました。uuid=" + uuid, exception);
+                loaded = Optional.empty();
+            }
+
+            Optional<StatsProfile> result = loaded;
+            scheduler.runSync(() -> callback.accept(result));
+        });
+    }
+
+    /**
+     * {@code /lrg stats} のオフライン対象デバッグ専用に、プロファイルを保存して成否を callback へ渡す
+     * (旧 {@code StatsManager.saveStatsForDebug} の移植)。
+     *
+     * <p>渡された {@code profile} がキャッシュ中の {@link Loaded} と<b>同一インスタンス</b>なら、
+     * DBへは書かず dirty マーク + {@link #notifyStatsChanged 変化通知}のみ行い {@code true} を返す
+     * (永続化はオートセーブ/退出時保存に委ねる)。それ以外(オフライン対象のデタッチされた
+     * インスタンス)は{@link GameScheduler#runAsync 非同期}で {@link #saveWithRetry} し、成功時は
+     * {@code markClean}、成否を{@link GameScheduler#runSync メインスレッド}で callback へ渡す。</p>
+     *
+     * <p>本メソッドは<b>キャッシュ外のプロファイルインスタンスを扱うデバッグ専用経路</b>であり、
+     * §4 の {@link #saving} ガードの対象外である(ベースライン同等)。対象がロード済みならキャッシュ
+     * 経由(同一インスタンス)で操作されるべきである(spec §11 裁定4)。</p>
+     *
+     * @param profile  保存するプロファイル
+     * @param callback 保存成否を受け取るコールバック
+     */
+    public void saveOfflineProfile(StatsProfile profile, Consumer<Boolean> callback) {
+        Objects.requireNonNull(profile, "profile");
+        Objects.requireNonNull(callback, "callback");
+
+        if (entries.get(profile.uuid()) instanceof Loaded loaded && loaded.profile == profile) {
+            profile.markDirty();
+            notifyStatsChanged(profile.uuid());
+            callback.accept(true);
+            return;
+        }
+
+        scheduler.runAsync(() -> {
+            boolean success = saveWithRetry(profile);
+            if (success) {
+                profile.markClean();
+            }
+            scheduler.runSync(() -> callback.accept(success));
+        });
+    }
+
     // --- 永続化 ---
 
     /**
@@ -423,12 +530,91 @@ public final class StatsService {
     /**
      * dirty なプロファイルを呼び出しスレッドで直列に保存する(シャットダウン専用)。
      *
-     * <p>旧 {@code saveAllSynchronously} を維持しつつ {@link #saving} ガードを共有する。
-     * 進行中の保存がある UUID はそれに委ね、二重保存しない。メインスレッドからの同期DB呼び出しの
-     * 警告は {@link me.lrg.skyblock.core.infra.db.Database#setShutdownMode(boolean) shutdownMode}
-     * で抑制される前提。</p>
+     * <p>旧 {@code saveAllSynchronously} の「dirty は必ず同期保存する」保証水準を、
+     * {@link #saving} ガードを共有しつつ維持する。直後に {@code PluginBootstrap.disable()} が
+     * {@code database.close()} するため、退出時保存やオートセーブが非同期でディスパッチした直後に
+     * 停止しても、進行中トランザクションを取りこぼさないよう <b>完了を待ち合わせる</b>。</p>
+     *
+     * <p>動作は「収束ループ + 期限 + 最終強制パス」の三段構え:</p>
+     * <ol>
+     *     <li><b>収束ループ</b>: 全 Loaded かつ dirty なエントリを走査する。{@link #saving} ガードを
+     *         取れたものはこのスレッドで同期 {@link #saveWithRetry} し、成功時 {@code markClean}、
+     *         finally でガードを解放する。ガードを取れない UUID(in-flight の非同期保存が進行中)は
+     *         busy として記録する。busy が残る間は {@value #CONVERGENCE_POLL_MILLIS}ms スリープして
+     *         再走査する。in-flight が成功して {@code markClean} すれば dirty でなくなり収束し、
+     *         失敗してガードを解放すれば次周回でこのスレッドが同期保存する。dirty かつ in-flight が
+     *         尽きれば({@code busy == false})戻る。</li>
+     *     <li><b>期限</b>: 待ち合わせ上限は合計 {@value #SHUTDOWN_SAVE_TIMEOUT_SECONDS} 秒
+     *         ({@link System#nanoTime()} 基準)。期限を超えたら収束ループを打ち切る。</li>
+     *     <li><b>最終強制パス</b>: 期限超過(または割り込み)後、なお dirty でガードを取れない UUID は
+     *         対象 UUID を明記した {@code WARNING} を出した上で、ガードを無視して強制的に
+     *         {@link #saveWithRetry} する。これで旧実装のガード無し保存と同じ保証水準を守る。
+     *         シャットダウン時に同一データの重複書き込みが起きても UPSERT トランザクションのため無害。</li>
+     * </ol>
+     *
+     * <p>メインスレッドからの同期DB呼び出しの警告は
+     * {@link me.lrg.skyblock.core.infra.db.Database#setMainThreadAccessAllowed(boolean)
+     * メインスレッドアクセス許可} で抑制される前提。</p>
      */
     public void saveAllBlocking() {
+        long deadlineNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_SAVE_TIMEOUT_SECONDS);
+
+        while (true) {
+            boolean busy = false;
+            for (Map.Entry<UUID, Entry> entry : entries.entrySet()) {
+                if (!(entry.getValue() instanceof Loaded loaded)) {
+                    continue;
+                }
+
+                StatsProfile profile = loaded.profile;
+                if (!profile.isDirty()) {
+                    continue;
+                }
+
+                UUID uuid = entry.getKey();
+                if (!saving.add(uuid)) {
+                    // in-flight の非同期保存が進行中。その完了を待ち合わせる。
+                    busy = true;
+                    continue;
+                }
+
+                try {
+                    if (saveWithRetry(profile)) {
+                        profile.markClean();
+                    }
+                } finally {
+                    saving.remove(uuid);
+                }
+            }
+
+            if (!busy) {
+                // dirty かつ in-flight が尽きた: 収束完了。
+                return;
+            }
+            if (System.nanoTime() - deadlineNanos >= 0) {
+                // 期限超過: 最終強制パスへ。
+                break;
+            }
+            try {
+                Thread.sleep(CONVERGENCE_POLL_MILLIS);
+            } catch (InterruptedException exception) {
+                // 待ちを打ち切り、割り込みフラグを立て直して最終強制パスへ進む。
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+
+        forceSaveRemainingDirty();
+    }
+
+    /**
+     * 最終強制パス。期限超過(または割り込み)後、なお dirty なエントリを保存する。
+     *
+     * <p>ガードを取れれば通常どおり取得・保存・解放する。取れない UUID は in-flight 保存が
+     * 居座っているため、旧実装のガード無し保存と同じ保証水準を守るべく {@code WARNING} を出した上で
+     * ガードを無視して強制保存する(UPSERT のため重複書き込みは無害)。</p>
+     */
+    private void forceSaveRemainingDirty() {
         for (Map.Entry<UUID, Entry> entry : entries.entrySet()) {
             if (!(entry.getValue() instanceof Loaded loaded)) {
                 continue;
@@ -440,16 +626,23 @@ public final class StatsService {
             }
 
             UUID uuid = entry.getKey();
-            if (!saving.add(uuid)) {
-                continue;
-            }
-
-            try {
+            if (saving.add(uuid)) {
+                // 期限直前に in-flight が(失敗して)ガードを解放したケース。通常どおり保存する。
+                try {
+                    if (saveWithRetry(profile)) {
+                        profile.markClean();
+                    }
+                } finally {
+                    saving.remove(uuid);
+                }
+            } else {
+                // ガードを取れない = in-flight 保存が居座っている。取りこぼしを避けるため強制保存する。
+                logger.warning(
+                        "シャットダウン時の保存待ちが期限内に収束しませんでした。"
+                                + "ガードを無視して強制保存します。uuid=" + uuid);
                 if (saveWithRetry(profile)) {
                     profile.markClean();
                 }
-            } finally {
-                saving.remove(uuid);
             }
         }
     }
@@ -569,16 +762,28 @@ public final class StatsService {
      * ロード失敗を FAILED として記録し、メインスレッドで対象プレイヤーへ通知する
      * (旧 {@code markLoadFailed} 相当)。{@link RepositoryException} のメッセージは
      * 汎用文言のため、ここで uuid 文脈を付けて記録する。
+     *
+     * <p>{@link #handleQuit} がロード中の quit で {@code LOADING} マーカーを残すようになったため、
+     * 「quit 後にロードが失敗した」場合はオフラインプレイヤーの {@code Failed} エントリが残留し得る。
+     * これを防ぐため、メインスレッドで「プレイヤーがオフラインなら、ここで put した当の
+     * {@code Failed} インスタンスを 2引数 {@code remove} で除去」する。2引数形なので、
+     * 素早い再ログインでエントリが {@code Loading}/{@code Loaded} に差し替わっていれば誤除去しない。
+     * オンラインなら現行どおり失敗メッセージを送る。</p>
      */
     private void markLoadFailed(UUID uuid, String message, Exception exception) {
-        entries.put(uuid, new Failed());
+        Failed failed = new Failed();
+        entries.put(uuid, failed);
         logger.log(Level.SEVERE, message + " uuid=" + uuid, exception);
 
         scheduler.runSync(() -> {
             Player player = Bukkit.getPlayer(uuid);
             if (player != null && player.isOnline()) {
                 player.sendMessage(messages.get("stats.load-failed"));
+                return;
             }
+            // オフライン: quit で LOADING マーカーが残された後にロードが失敗したケース。
+            // 残留する Failed を除去してリークを防ぐ(再ログインで差し替わっていれば 2引数 remove が守る)。
+            entries.remove(uuid, failed);
         });
     }
 

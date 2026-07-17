@@ -1427,12 +1427,12 @@ git rm -r src/main/java/me/lrg/skyblock/core/command src/main/java/me/lrg/skyblo
 
 ### Task 18: 最終検証(オーケストレーターが実施)
 
-- [ ] `mvn clean verify` フル実行(quiet なし)で警告確認
-- [ ] マルチエージェント・コードレビュー(バグ探索+仕様照合)を実施し、CONFIRMED の指摘を修正
-- [ ] 挙動維持チェックリスト照合(仕様 §8「維持する挙動」の各式を新コードと突き合わせ)
-- [ ] fortune-targets.yml とベースライン3リスナーの Material 対応表を突き合わせ
-- [ ] messages.yml の全キーが実際に参照され、旧文言と一致することを確認
-- [ ] README.md 更新(概要・ビルド方法・設定ファイル説明)
+- [x] `mvn clean verify` フル実行(quiet なし)で警告確認(BUILD SUCCESS・54テスト通過。警告は shade の MANIFEST 重複等の無害なもののみ)
+- [x] マルチエージェント・コードレビュー(10系統探索+指摘ごと3レンズ敵対的検証、37エージェント)を実施し、CONFIRMED 6件+再審1件を修正(裁定は仕様 §11 に記録)
+- [x] 挙動維持チェックリスト照合(§8 全8項目、新コードとベースライン f1aa796 の逐語照合で全一致)
+- [x] fortune-targets.yml とベースライン3リスナーの Material 対応表を突き合わせ(74エントリ完全一致)
+- [x] messages.yml の全キーが実際に参照され、旧文言と一致することを確認(kick-load-failed の `&`→`§` 修正、/lrg stats オフライン系文言を復元)
+- [x] README.md 更新(概要・ビルド方法・設定ファイル説明)
 
 ## Self-Review 結果
 

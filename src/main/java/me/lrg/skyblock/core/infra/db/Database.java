@@ -30,7 +30,7 @@ public final class Database implements AutoCloseable {
     private final HikariDataSource dataSource;
     private final Logger logger;
 
-    private volatile boolean shutdownMode;
+    private volatile boolean mainThreadAccessAllowed;
 
     /**
      * @param settings データベース接続設定(パスワードのフォールバックは存在しない)
@@ -64,7 +64,7 @@ public final class Database implements AutoCloseable {
      *
      * <p>try-with-resourcesでConnectionを確実にクローズし、{@link SQLException} は
      * {@link RepositoryException} にラップして再送出する。メインスレッドからの呼び出しは
-     * {@link #setShutdownMode(boolean) shutdownMode} 中を除きWARNINGログを出す。
+     * {@link #setMainThreadAccessAllowed(boolean) メインスレッドアクセス許可} 中を除きWARNINGログを出す。
      *
      * @param fn   Connectionを使う処理
      * @param <T>  戻り値の型
@@ -89,7 +89,7 @@ public final class Database implements AutoCloseable {
      * <p>autoCommitの退避→無効化→({@code fn}実行→commit、失敗時はrollback)→
      * autoCommit復元、を一元的に行う。{@link SQLException} は {@link RepositoryException} に
      * ラップして再送出する。メインスレッドからの呼び出しは
-     * {@link #setShutdownMode(boolean) shutdownMode} 中を除きWARNINGログを出す。
+     * {@link #setMainThreadAccessAllowed(boolean) メインスレッドアクセス許可} 中を除きWARNINGログを出す。
      *
      * @param fn Connectionを使う処理
      * @throws RepositoryException DB操作に失敗した場合
@@ -118,15 +118,18 @@ public final class Database implements AutoCloseable {
     }
 
     /**
-     * シャットダウン中モードを設定する。
+     * メインスレッドからの同期DB操作を許可するモードを設定する。
      *
-     * <p>{@code onDisable} 冒頭で {@code true} に設定することで、その間は
-     * メインスレッドからの同期DB呼び出し(正当な最終保存)についてWARNINGログを抑制する。
+     * <p>起動時のスキーマ・マイグレーション({@code onEnable})と、シャットダウン時の同期保存
+     * ({@code onDisable})だけが、正当にメインスレッドからDBを呼び出す局面である。これらの区間を
+     * {@code true} で囲むことで、その間の{@link #warnIfCalledOnPrimaryThread() メインスレッド呼び出し警告}
+     * を抑制する。マイグレーション側は区間終了時に {@code false} へ戻し、シャットダウン側は
+     * {@code true} のまま接続クローズへ進む。
      *
-     * @param shutdownMode シャットダウン中かどうか
+     * @param mainThreadAccessAllowed メインスレッドからの同期DB操作を許可するなら {@code true}
      */
-    public void setShutdownMode(boolean shutdownMode) {
-        this.shutdownMode = shutdownMode;
+    public void setMainThreadAccessAllowed(boolean mainThreadAccessAllowed) {
+        this.mainThreadAccessAllowed = mainThreadAccessAllowed;
     }
 
     /**
@@ -143,10 +146,10 @@ public final class Database implements AutoCloseable {
     }
 
     /**
-     * メインスレッドから呼ばれていて、かつシャットダウン中でない場合にWARNINGログを出す。
+     * メインスレッドから呼ばれていて、かつメインスレッドアクセスが許可されていない場合にWARNINGログを出す。
      */
     private void warnIfCalledOnPrimaryThread() {
-        if (shutdownMode) {
+        if (mainThreadAccessAllowed) {
             return;
         }
 

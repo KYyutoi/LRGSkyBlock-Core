@@ -12,6 +12,7 @@ import me.lrg.skyblock.core.stats.domain.StatsLayer;
 import me.lrg.skyblock.core.stats.domain.StatsProfile;
 import me.lrg.skyblock.core.stats.domain.StatsType;
 import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -26,6 +27,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * 管理者向けステータス操作コマンド {@code /lrg}(旧 {@code me.lrg.skyblock.core.command.StatsDebugCommand}
@@ -50,9 +52,11 @@ import java.util.Optional;
  *     <li>キー文字列に対する4連 {@code switch}(get/getCalculated/getModifier/setValue)を
  *         {@link BaseStatsType#fromKey} + {@link StatsProfile}/{@link CalculatedStats}/{@link StatModifiers}
  *         の enum 駆動アクセサへ集約。</li>
- *     <li>旧 {@code loadStatsForDebug}/{@code saveStatsForDebug} のデバッグ専用DB経路を廃止。
- *         view/set/add/reset/recalculate はロード済みキャッシュ(=オンライン)のみ対象とし、
- *         未ロードは {@code admin.target-not-loaded} で拒否する(仕様 §3: 実パイプライン再利用)。</li>
+ *     <li>ターゲット解決は旧 {@code StatsDebugCommand.resolveTarget} 相当:オンラインかつロード済みは
+ *         実パイプライン(ライブキャッシュ)を再利用し(仕様 §3)、オフライン(過去にプレイ済み)は
+ *         {@link StatsService#loadOfflineProfile}/{@link StatsService#saveOfflineProfile} による
+ *         デバッグ専用DB経路で view/set/add/reset を扱う(spec §11 裁定4)。オンラインだが未ロードは
+ *         {@code admin.target-not-loaded}、いずれにも該当しなければ {@code admin.player-not-found} で拒否する。</li>
  * </ul>
  */
 public final class StatsAdminCommand implements CommandExecutor, TabCompleter {
@@ -110,13 +114,28 @@ public final class StatsAdminCommand implements CommandExecutor, TabCompleter {
 
         String action = args[1].toLowerCase(Locale.ROOT);
 
-        Optional<Player> targetOptional = CommandUtil.resolveOnlinePlayer(args[2]);
-        if (targetOptional.isEmpty() || !stats.isLoaded(targetOptional.get().getUniqueId())) {
-            sender.sendMessage(messages.get("admin.target-not-loaded"));
+        // ターゲット解決(旧 StatsDebugCommand.resolveTarget 相当)。
+        Optional<Player> onlineOptional = CommandUtil.resolveOnlinePlayer(args[2]);
+        if (onlineOptional.isPresent()) {
+            Player target = onlineOptional.get();
+            if (!stats.isLoaded(target.getUniqueId())) {
+                // オンラインだが未ロード: 実パイプラインを再利用できないため拒否する(現行分岐を維持)。
+                sender.sendMessage(messages.get("admin.target-not-loaded"));
+                return true;
+            }
+            return handleOnlineStats(sender, target, action, args);
+        }
+
+        OfflinePlayer offline = Bukkit.getOfflinePlayer(args[2]);
+        if (!offline.hasPlayedBefore()) {
+            sender.sendMessage(messages.get("admin.player-not-found"));
             return true;
         }
-        Player target = targetOptional.get();
+        return handleOfflineStats(sender, offline, action, args);
+    }
 
+    /** オンラインかつロード済みプレイヤーへの処理(ライブキャッシュ経由の実パイプライン再利用)。 */
+    private boolean handleOnlineStats(CommandSender sender, Player target, String action, String[] args) {
         return switch (action) {
             case "view" -> handleView(sender, target, args);
             case "set" -> handleSet(sender, target, args, false);
@@ -282,6 +301,137 @@ public final class StatsAdminCommand implements CommandExecutor, TabCompleter {
         refresh.refresh(target);
         sender.sendMessage(messages.get("admin.recalculate-success"));
         return true;
+    }
+
+    // --- /lrg stats(オフライン対象・デバッグ専用DB経路。spec §11 裁定4)---
+
+    /** オフライン(過去にプレイ済み)プレイヤーへの処理(デバッグ専用DB経路)。 */
+    private boolean handleOfflineStats(CommandSender sender, OfflinePlayer target, String action, String[] args) {
+        return switch (action) {
+            case "view" -> handleOfflineView(sender, target, args);
+            case "set" -> handleOfflineSet(sender, target, args, false);
+            case "add" -> handleOfflineSet(sender, target, args, true);
+            case "reset" -> handleOfflineReset(sender, target, args);
+            case "recalculate" -> handleOfflineRecalculate(sender);
+            default -> {
+                sendStatsUsage(sender);
+                yield true;
+            }
+        };
+    }
+
+    private boolean handleOfflineView(CommandSender sender, OfflinePlayer target, String[] args) {
+        String statKey = args.length >= 4 ? args[3].toLowerCase(Locale.ROOT) : null;
+        withOfflineProfile(sender, target, profile -> showOfflineBase(sender, target, profile, statKey));
+        return true;
+    }
+
+    private void showOfflineBase(CommandSender sender, OfflinePlayer target, StatsProfile profile, String statKey) {
+        sender.sendMessage(messages.format(
+                "admin.offline-view-header", Map.of("name", String.valueOf(target.getName()))));
+
+        if (statKey != null) {
+            Optional<Double> value = profileValue(profile, statKey);
+            if (value.isPresent()) {
+                sender.sendMessage("§e" + statKey + ": §f" + CommandUtil.formatNumber(value.get()));
+            } else {
+                sender.sendMessage(messages.format("admin.invalid-stat", Map.of("key", statKey)));
+            }
+            return;
+        }
+
+        for (BaseStatsType type : BaseStatsType.values()) {
+            sender.sendMessage("§e" + type.key() + ": §f" + CommandUtil.formatNumber(profile.getBase(type)));
+        }
+        for (StatsType type : StatsType.values()) {
+            sender.sendMessage("§e" + type.getKey() + ": §f" + CommandUtil.formatNumber(profile.getExtra(type)));
+        }
+    }
+
+    private boolean handleOfflineSet(CommandSender sender, OfflinePlayer target, String[] args, boolean add) {
+        if (args.length < 5) {
+            sender.sendMessage(messages.format("admin.set-usage", Map.of("action", add ? "add" : "set")));
+            return true;
+        }
+
+        String key = args[3].toLowerCase(Locale.ROOT);
+        Double parsed = parseNonNegative(sender, args[4]);
+        if (parsed == null) {
+            return true;
+        }
+
+        withOfflineProfile(sender, target, profile -> {
+            double newValue = add ? profileValue(profile, key).orElse(Double.NaN) + parsed : parsed;
+            if (!Double.isFinite(newValue) || !applyValue(profile, key, newValue)) {
+                sender.sendMessage(messages.format("admin.invalid-stat", Map.of("key", key)));
+                return;
+            }
+
+            stats.saveOfflineProfile(profile, success -> {
+                if (!success) {
+                    sender.sendMessage(messages.get("admin.save-failed"));
+                    return;
+                }
+                sender.sendMessage(messages.format("admin.set-success", Map.of(
+                        "player", String.valueOf(target.getName()),
+                        "key", key,
+                        "value", CommandUtil.formatNumber(newValue)
+                )));
+            });
+        });
+        return true;
+    }
+
+    private boolean handleOfflineReset(CommandSender sender, OfflinePlayer target, String[] args) {
+        String key = args.length >= 4 ? args[3].toLowerCase(Locale.ROOT) : "all";
+
+        withOfflineProfile(sender, target, profile -> {
+            StatsProfile defaults = StatsDefaults.newDefaultProfile(target.getUniqueId());
+
+            boolean success;
+            if (key.equals("all")) {
+                for (BaseStatsType type : BaseStatsType.values()) {
+                    profile.setBase(type, defaults.getBase(type));
+                }
+                for (StatsType type : StatsType.values()) {
+                    profile.setExtra(type, defaults.getExtra(type));
+                }
+                success = true;
+            } else {
+                success = resetSingle(profile, defaults, key);
+            }
+
+            if (!success) {
+                sender.sendMessage(messages.format("admin.invalid-stat", Map.of("key", key)));
+                return;
+            }
+
+            stats.saveOfflineProfile(profile, saved -> sender.sendMessage(
+                    saved ? messages.get("admin.reset-success") : messages.get("admin.save-failed")
+            ));
+        });
+        return true;
+    }
+
+    private boolean handleOfflineRecalculate(CommandSender sender) {
+        // オフラインプレイヤーは Base Stats のみ保存されており、再計算はログイン後に行われる(ベースライン準拠)。
+        sender.sendMessage(messages.get("admin.offline-recalculate"));
+        return true;
+    }
+
+    /**
+     * オフライン対象のプロファイルを読み込み、成功時のみ consumer を呼ぶ(旧 {@code withStats} 相当)。
+     * 「読み込み中」通知を先に送り、{@link StatsService#loadOfflineProfile} がメインスレッドで結果を渡す。
+     */
+    private void withOfflineProfile(CommandSender sender, OfflinePlayer target, Consumer<StatsProfile> consumer) {
+        sender.sendMessage(messages.get("admin.loading"));
+        stats.loadOfflineProfile(target.getUniqueId(), optional -> {
+            if (optional.isEmpty()) {
+                sender.sendMessage(messages.get("admin.load-failed"));
+                return;
+            }
+            consumer.accept(optional.get());
+        });
     }
 
     // --- /lrg cache(旧 StatsCacheCommand)---

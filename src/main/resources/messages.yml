@@ -110,7 +110,7 @@ coins:
     line5: "§7/coins set <プレイヤー名> <金額> §f- Coinsを設定"
 
 player:
-  kick-load-failed: "&cプレイヤーデータの読み込みに失敗しました。&7時間をおいてもう一度参加してください。"
+  kick-load-failed: "§cプレイヤーデータの読み込みに失敗しました。§7時間をおいてもう一度参加してください。"
 
 admin:
   target-not-loaded: "§c対象プレイヤーはオンラインではありません(キャッシュ未ロード)。"
@@ -120,6 +120,13 @@ admin:
   reset-success: "§aStatsを初期値へ戻しました。"
   recalculate-success: "§a最終Statsを再計算して適用しました。"
   calculate-failed: "§c最終Statsを計算できませんでした。"
+  # オフライン対象デバッグ(/lrg stats のターゲットがオフライン解決したとき)
+  player-not-found: "§c指定したプレイヤーが見つかりません。"
+  loading: "§7Statsを読み込んでいます..."
+  load-failed: "§cStatsDataが見つからないか、DB読み込みに失敗しました。"
+  offline-view-header: "§6==== §e{name} の保存済みBase Stats §6===="
+  save-failed: "§cStatsの保存に失敗しました。"
+  offline-recalculate: "§eオフラインプレイヤーはBase Statsのみ保存されています。再計算はログイン後に行われます。"
   breakdown-header: "§6==== §e{player} Stats内訳 §6===="
   breakdown-line: "§e{key} §7Base=§f{base} §7Final=§a{final}"
   breakdown-layer-line: "§8  {layer}: §b{value}"
