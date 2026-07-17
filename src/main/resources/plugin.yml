@@ -1,11 +1,8 @@
 name: LRGSkyBlock-Core
-version: 0.4.28
+version: 0.5.0
 main: me.lrg.skyblock.core.LRGSkyBlockCore
 api-version: "1.20"
 author: LRG
-
-softdepend:
-  - PlaceholderAPI
 
 commands:
   coins:
@@ -23,12 +20,9 @@ commands:
   actionbar:
     description: Health・ManaのActionBar表示を切り替えるコマンド
     usage: /actionbar <on|off|toggle|status>
+    permission: lrgskyblock.command.actionbar
     aliases:
       - ab
-
-  statscache:
-    description: Statsキャッシュ状態を確認するコマンド
-    usage: /statscache [save]
 
   lrg:
     description: LRG SkyBlock管理コマンド
