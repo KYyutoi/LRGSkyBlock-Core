@@ -338,7 +338,9 @@ public final class StatsAdminCommand implements CommandExecutor, TabCompleter {
     private boolean applyValue(StatsProfile profile, String key, double value) {
         Optional<BaseStatsType> base = BaseStatsType.fromKey(key);
         if (base.isPresent()) {
-            profile.setBase(base.get(), value);
+            // 旧StatsDebugCommand.setValue と同じく格納値のみ100へクランプする(表示値はクランプしない)
+            double stored = base.get() == BaseStatsType.CRITICAL_CHANCE ? Math.min(100.0, value) : value;
+            profile.setBase(base.get(), stored);
             return true;
         }
         Optional<StatsType> extra = StatsType.fromKey(key);
